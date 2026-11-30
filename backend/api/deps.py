@@ -1,24 +1,25 @@
-from fastapi import Depends, HTTPException, status
-from fastapi.security import OAuth2PasswordBearer
+"""Authentication and ownership dependencies."""
+from typing import Annotated
+
+from fastapi import Depends, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.core.security import decode_access_token
+from backend.core.config import get_settings
 from backend.db.models import User
 from backend.db.session import get_session
+from backend.utils.security import token_user
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
+Session = Annotated[AsyncSession, Depends(get_session)]
+bearer = HTTPBearer(auto_error=False)
 
 
-async def get_current_user(
-    token: str = Depends(oauth2_scheme),
-    session: AsyncSession = Depends(get_session),
-) -> User:
-    user_id = decode_access_token(token)
-    user = await session.get(User, user_id) if user_id is not None else None
-    if user is None or not user.is_active:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Недействительный токен",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+async def current_user(session: Session, auth: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]) -> User:
+    user_id = token_user(auth.credentials, get_settings()) if auth else None
+    user = await session.get(User, user_id) if user_id else None
+    if user is None:
+        raise HTTPException(401, "Войдите в систему", headers={"WWW-Authenticate": "Bearer"})
     return user
+
+
+CurrentUser = Annotated[User, Depends(current_user)]
