@@ -184,6 +184,11 @@ function page(id) {
 document.querySelectorAll("nav button").forEach((button) =>
   button.addEventListener("click", () => page(button.dataset.page)));
 
+const horizonLimits = {
+  tabular: Number(el("forecast-form").elements.horizon.max),
+  timeseries: Number(el("review-form").elements.horizon.max),
+};
+
 document.querySelectorAll("[data-type]").forEach((button) =>
   button.addEventListener("click", () => {
     state.kind = button.dataset.type;
@@ -197,8 +202,9 @@ document.querySelectorAll("[data-type]").forEach((button) =>
     const label = el("horizon-label");
     const horizon = label.querySelector("input");
     label.firstChild.textContent = property ? "Горизонт, месяцев " : "Горизонт, периодов ";
-    horizon.max = property ? 12 : 366;
-    if (property && Number(horizon.value) > 12) horizon.value = 12;
+    const limit = horizonLimits[state.kind];
+    horizon.max = limit;
+    if (Number(horizon.value) > limit) horizon.value = limit;
   }));
 
 el("load-example").addEventListener("click", async () => {
@@ -377,7 +383,9 @@ function showResult(result, current) {
   el("factors").replaceChildren(...(result.factors || []).map((factor) =>
     node("li", (fields[factor.feature] || factor.feature) + " · " + money.format(factor.impact_rub))));
   el("review-form").hidden = current.status !== "waiting_for_human";
-  el("review-form").elements.model.replaceChildren(new Option("Текущая логика выбора", ""),
+  const reviewFields = el("review-form").elements;
+  reviewFields.horizon.max = horizonLimits[isApartment ? "tabular" : "timeseries"];
+  reviewFields.model.replaceChildren(new Option("Текущая логика выбора", ""),
     ...current.models.map((name) => new Option(name, name)));
   redraw();
 }
@@ -679,12 +687,22 @@ function plot(canvas, series, labels = [], band = null) {
     });
   }
   ctx.fillStyle = "#635f55";
-  const step = Math.max(1, Math.ceil(labels.length / (w < 420 ? 3 : 6)));
-  labels.forEach((label, i) => {
-    if (labels.length > 1 && i % step === 0 && i < n - 1) ctx.fillText(label, Math.max(0, x(i) - 24), h - 9);
-  });
-  if (labels.length === 1) ctx.fillText(labels[0], Math.max(0, x(0) - 26), h - 9);
-  if (labels.length > 1) ctx.fillText(labels.at(-1), w - ctx.measureText(labels.at(-1)).width, h - 9);
+  if (labels.length) {
+    const last = labels.length - 1;
+    const tickCount = Math.min(labels.length, w < 420 ? 3 : 6);
+    const lastLeft = w - ctx.measureText(labels[last]).width;
+    let right = -10;
+    for (let tick = 0; tick < tickCount - 1; tick++) {
+      const i = Math.round(tick * last / (tickCount - 1));
+      const width = ctx.measureText(labels[i]).width;
+      const left = Math.max(0, x(i) - width / 2);
+      if (left < right + 10 || left + width + 10 > lastLeft) continue;
+      ctx.fillText(labels[i], left, h - 9);
+      right = left + width;
+    }
+    const left = last ? lastLeft : Math.max(0, x(0) - ctx.measureText(labels[0]).width / 2);
+    ctx.fillText(labels[last], left, h - 9);
+  }
 }
 
 function redraw() {

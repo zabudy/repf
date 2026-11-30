@@ -75,23 +75,25 @@ def test_housing_human_review_and_retry(client):
     headers = user(client, "apartment")
     payload = {"data": {"task_type": "tabular", "apartment": {
         "district": "Нет аналогов", "area_total": 52, "floor": 6, "floors_total": 9, "build_year": 1980,
-    }}, "horizon": 3}
+    }}, "horizon": 13}
+    assert client.post("/api/v1/forecast/", headers=headers, json={**payload, "horizon": 61}).status_code == 422
     response = client.post("/api/v1/forecast/", headers=headers, json=payload)
     assert response.status_code == 202, response.text
     path = "/api/v1/forecast/" + response.json()["task_id"]
     wait(client, path + "/status", headers, {"waiting_for_human"})
     result = client.get(path + "/result", headers=headers).json()
+    assert len(result["predictions"]) == 13
     assert result["data_origin"] == "synthetic_kazan_demo"
     assert result["trajectory"]["iterations"] == 3
     assert result["predicted_price"] > 0
     assert len(result["factors"]) == 5
     queue = client.get("/api/v1/forecast/?review_queue=true", headers=headers).json()
     assert len(queue) == 1
-    assert client.post(path + "/hitl", headers=headers, json={"action": "retry", "horizon": 13}).status_code == 422
-    resolution = {"action": "retry", "horizon": 2, "model": "fit_ensemble"}
+    assert client.post(path + "/hitl", headers=headers, json={"action": "retry", "horizon": 61}).status_code == 422
+    resolution = {"action": "retry", "horizon": 60, "model": "fit_ensemble"}
     assert client.post(path + "/hitl", headers=headers, json=resolution).json()["status"] == "pending"
     current = wait(client, path + "/status", headers, {"waiting_for_human"})
-    assert current["horizon"] == 2
+    assert current["horizon"] == 60
     assert current["review"]["model"] == "fit_ensemble"
     retry_result = client.get(path + "/result", headers=headers).json()
     assert retry_result["model"]["name"] == "fit_ensemble"
@@ -101,7 +103,7 @@ def test_housing_human_review_and_retry(client):
     assert accepted.json()["review"]["knowledge_case_id"].startswith("review:")
     result = client.get(path + "/result", headers=headers).json()
     assert result["accepted_by_human"] and not result["needs_review"]
-    assert len(result["predictions"]) == 2
+    assert len(result["predictions"]) == len(result["dates"]) == len(result["interval"]["upper"]) == 60
     assert client.post(path + "/hitl", headers=headers, json={"action": "reject"}).status_code == 409
 
 

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>REPF · Прогноз недвижимости</title>
   <link rel="stylesheet" href="/assets/styles.css?v=4">
-  <script src="/assets/app.js?v=4" defer></script>
+  <script src="/assets/app.js?v=5" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -69,7 +69,7 @@
               <label>Период сезонности <input name="seasonal_period" type="number" min="2" max="366" placeholder="Автоматически"></label>
             </fieldset>
             <div class="fields">
-              <label id="horizon-label">Горизонт, месяцев <input name="horizon" type="number" min="1" max="12" value="6" required></label>
+              <label id="horizon-label">Горизонт, месяцев <input name="horizon" type="number" min="1" max="60" value="6" required></label>
               <label>Режим <select name="mode"><option value="+agents">Агенты + RAG</option><option value="+rag">Подбор по аналогам</option><option value="baseline">Базовый</option></select></label>
             </div>
             <button class="primary full" type="submit">Рассчитать прогноз</button>

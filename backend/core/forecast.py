@@ -57,6 +57,7 @@ class TabularInput(InputModel):
 
 
 ForecastInput = Annotated[SeriesInput | TabularInput, Field(discriminator="task_type")]
+MAX_APARTMENT_HORIZON = 60
 
 
 class ForecastRequest(InputModel):
@@ -66,8 +67,8 @@ class ForecastRequest(InputModel):
 
     @model_validator(mode="after")
     def check_horizon(self) -> "ForecastRequest":
-        if self.data.task_type == "tabular" and self.horizon > 12:
-            raise ValueError("Для оценки квартиры горизонт составляет 1–12 месяцев")
+        if self.data.task_type == "tabular" and self.horizon > MAX_APARTMENT_HORIZON:
+            raise ValueError(f"Для оценки квартиры горизонт составляет 1–{MAX_APARTMENT_HORIZON} месяцев")
         return self
 
 
